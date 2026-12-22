@@ -24,22 +24,9 @@ The platform was evaluated in 12 participants (S01–S12). Each participant comp
 - recovery toward the resting respiratory rate, and
 - a breath-hold of approximately 30 s.
 
-The study data and simultaneously recorded reference belt signals are available in `data/`.
+The analysis reads the study dataset from `Data/`. The dataset files are not stored in this repository.
 
-The main data files are:
-
-| Path | Contents |
-| --- | --- |
-| `data/RR_Belt_Sxx_Rgb_YYYYMMDD.csv` | Reference belt signal for the RGB session |
-| `data/RR_Belt_Sxx_Tof_YYYYMMDD.csv` | Reference belt signal for the ToF session |
-| `data/RR_Rgb_*_Sxx_YYYYMMDD.csv` | Respiratory signals obtained with the RGB optical-flow methods |
-| `data/RR_Tof_Sxx_YYYYMMDD.csv` | Respiratory signal obtained from ToF depth |
-| `data/01_participants.csv` | Participant codes and session information |
-| `data/02_recordings.csv` | Recording information and belt settings |
-| `data/03_protocol-phases.csv` | Hyperventilation and breath-hold intervals |
-| `data/04_file-list.csv` | Complete list of dataset files |
-
-See `data/00_readme.txt` for a detailed description of the dataset and variables.
+Place the dataset files in `Data/` as described in [Data/README.md](Data/README.md). That note lists the files to copy and the script to run afterwards.
 
 ### Dataset repository
 
@@ -72,7 +59,7 @@ The acquisition applications estimate the respiratory signal and respiratory rat
 
 Python 3.10 or newer is required.
 
-Place the study dataset in `data/`, then create the environment and run the analysis:
+Place the study dataset in `Data/` as described in [Data/README.md](Data/README.md), then create the environment and run the analysis:
 
 ```powershell
 python -m venv .venv
@@ -96,7 +83,7 @@ Generated tables and figures are saved in `results/`.
 ```text
 acquisition/    RGB and ToF acquisition applications
 analysis/       Signal processing, synchronization, metrics, and figures
-data/           Study dataset
+Data/           Study dataset. See Data/README.md
 docs/           Manuscript
 results/        Analysis results and figures
 tests/          Offline tests
@@ -119,4 +106,4 @@ arias@agh.edu.pl
 
 The acquisition and analysis code is released under the MIT License. See [LICENSE](LICENSE).
 
-The dataset in `data/` and the manuscript in `docs/` are released under the Creative Commons Attribution 4.0 International License. See [LICENSE-DATA](LICENSE-DATA).
+The dataset in `Data/` and the manuscript in `docs/` are released under the Creative Commons Attribution 4.0 International License. See [LICENSE-DATA](LICENSE-DATA).

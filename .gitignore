@@ -11,11 +11,16 @@ acquisition/tof/recordings/
 results/*
 !results/.gitkeep
 
-# Study dataset. Download it from RODBUK into data/.
-data/
-Data/
+# Study dataset. Place the files in Data/. Keep Data/README.md.
+Data/*
+!Data/README.md
+data/*
+!data/README.md
 
-# Local archive used to rebuild data/.
+# Local data root. Do not commit.
+data_root.local
+
+# Local archive used to rebuild the study dataset.
 recordings/
 Recordings/
 

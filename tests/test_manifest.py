@@ -1,4 +1,6 @@
-from analysis.config import RGB_METHODS, ROOT, load_manifest
+from pathlib import Path
+
+from analysis.config import RGB_METHODS, load_manifest
 
 
 def test_manifest_covers_the_cohort():
@@ -15,5 +17,5 @@ def test_manifest_covers_the_cohort():
         assert set(group["method"]) == set(RGB_METHODS)
 
     for record in manifest.itertuples(index=False):
-        assert (ROOT / record.sensor_file).is_file(), record.sensor_file
-        assert (ROOT / record.reference_file).is_file(), record.reference_file
+        assert Path(record.sensor_file).is_file(), record.sensor_file
+        assert Path(record.reference_file).is_file(), record.reference_file

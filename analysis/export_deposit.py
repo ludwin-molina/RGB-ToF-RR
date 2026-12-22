@@ -1,4 +1,4 @@
-"""Build the RODBUK package in ``data/`` from the local ``recordings/`` archive.
+"""Build the RODBUK package in the resolved data folder from the local ``recordings/`` archive.
 
 The web form stores files, not folders. Names sort the documentation ahead of
 the signals. Tables are comma-separated, dates are ISO, and participant codes
@@ -6,6 +6,7 @@ are S01-S12. Each session has one belt file with the raw resistance and the
 filtered reference. Vendor EDF files and empty annotation files are left out.
 """
 
+import argparse
 import csv
 import re
 from pathlib import Path
@@ -13,9 +14,9 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from analysis.config import DATA, archive_root
+from analysis.config import archive_root, resolve_data_root
 
-PACKAGE = DATA
+PACKAGE = None
 SENSOR_STAMP = re.compile(r"(\d{8})_(\d{6})")
 PREFILTER = re.compile(r"HP:([0-9.]+)Hz LP:([0-9.]+)Hz")
 FORBIDDEN = set(" !?*&#~@$%^&()`;?,'\"[]{}")
@@ -67,7 +68,7 @@ def _load_archive(archive: Path):
     if not manifest_path.is_file():
         raise FileNotFoundError(
             "The local recordings archive is not present. "
-            f"Expected {manifest_path} so data/ can be rebuilt."
+            f"Expected {manifest_path} so the study dataset can be rebuilt."
         )
     if not phases_path.is_file():
         raise FileNotFoundError(f"The archive has no phase table: {phases_path}")
@@ -248,14 +249,16 @@ def _describe(role, code, modality, method, date):
 def _reset(directory: Path):
     if directory.exists():
         for path in sorted(directory.rglob("*"), reverse=True):
-            if path.is_file():
+            if path.is_file() and path.name != "README.md":
                 path.unlink()
             elif path.is_dir():
                 path.rmdir()
     directory.mkdir(parents=True, exist_ok=True)
 
 
-def export_deposit():
+def export_deposit(data_root=None):
+    global PACKAGE
+    PACKAGE = resolve_data_root(data_root)
     archive = archive_root()
     manifest, phases = _load_archive(archive)
     codes = participant_codes(manifest)
@@ -446,4 +449,7 @@ def export_deposit():
 
 
 if __name__ == "__main__":
-    export_deposit()
+    parser = argparse.ArgumentParser(description="Rebuild the study dataset package.")
+    parser.add_argument("--data", default=None, help="Study dataset folder")
+    args = parser.parse_args()
+    export_deposit(data_root=args.data)

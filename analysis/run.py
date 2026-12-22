@@ -5,6 +5,7 @@ Usage from the repository root::
     python -m analysis.run
 """
 
+import argparse
 from pathlib import Path
 
 import numpy as np
@@ -18,10 +19,10 @@ from analysis.config import (
     RESULTS,
     RGB_SIGNAL_COLUMN,
     RGB_SIGNAL_SIGN,
-    ROOT,
     TOF_SIGNAL_COLUMN,
     TOF_SIGNAL_SIGN,
     load_manifest,
+    resolve_data_root,
 )
 from analysis.metrics import bland_altman_points, metrics_for_recording, summarize_methods
 from analysis.phases import ensure_phases
@@ -65,7 +66,7 @@ def write_report(summary, phases, path: Path):
         "Bland–Altman bias drops samples whose reference rate is zero.",
         "Differences from the published numbers are reported as computed. Thresholds are not adjusted to force a match.",
         "",
-        "Phase windows in `data/03_protocol-phases.csv` are segmented from the reference rate.",
+        "Phase windows in `Data/03_protocol-phases.csv` are segmented from the reference rate.",
         "The belt annotation files contain only the header `Onset,Duration,Annotation`, so the original clicks were not available.",
         "Apnea is the longest stretch at 0 breaths per minute (at least 10 s).",
         "Hyperventilation is the tallest smoothed bout before that stretch: at least 8 s, and at least 4 breaths per minute above the resting level.",
@@ -163,13 +164,14 @@ def write_report(summary, phases, path: Path):
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
-def run(manifest=None, show_plots=False):
+def run(manifest=None, show_plots=False, data_root=None):
     RESULTS.mkdir(parents=True, exist_ok=True)
     synced_dir = RESULTS / "synced"
     synced_dir.mkdir(parents=True, exist_ok=True)
+    data_dir = resolve_data_root(data_root)
     if manifest is None:
-        manifest = load_manifest()
-    phases = ensure_phases(manifest)
+        manifest = load_manifest(data_root=data_dir)
+    phases = ensure_phases(manifest, path=data_dir / "03_protocol-phases.csv")
 
     rows = []
     clouds = []
@@ -182,7 +184,7 @@ def run(manifest=None, show_plots=False):
     )
     for record in manifest.itertuples(index=False):
         column, sign = _signal_setup(record.modality)
-        aligned, meta = synchronize(ROOT / record.sensor_file, ROOT / record.reference_file, column, sign)
+        aligned, meta = synchronize(record.sensor_file, record.reference_file, column, sign)
         out_name = f"synced_{record.subject}_{record.method}.csv"
         aligned.to_csv(synced_dir / out_name, sep=";", index=False)
         phase_row = phases[(phases["subject"] == record.subject) & (phases["modality"] == record.modality)].iloc[0]
@@ -247,7 +249,10 @@ def run(manifest=None, show_plots=False):
 
 
 def main():
-    run(show_plots=True)
+    parser = argparse.ArgumentParser(description="Run the offline cohort analysis.")
+    parser.add_argument("--data", default=None, help="Study dataset folder")
+    args = parser.parse_args()
+    run(show_plots=True, data_root=args.data)
 
 
 if __name__ == "__main__":

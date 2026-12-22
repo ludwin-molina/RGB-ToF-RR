@@ -5,8 +5,45 @@ from pathlib import Path
 import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[1]
-DATA = ROOT / "data"
 RESULTS = ROOT / "results"
+DATA_ROOT_FILE = ROOT / "data_root.local"
+
+
+def resolve_data_root(explicit=None) -> Path:
+    """Return the folder that holds the study dataset.
+
+    Order:
+    1. An explicit folder, if the caller passes one.
+    2. The first non-empty line of ``data_root.local``, if that file exists.
+       The folder named there must exist.
+    3. ``Data`` or ``data`` inside the repository.
+    """
+    if explicit is not None and str(explicit).strip():
+        return Path(explicit).expanduser()
+
+    if DATA_ROOT_FILE.is_file():
+        for raw in DATA_ROOT_FILE.read_text(encoding="utf-8").splitlines():
+            line = raw.strip()
+            if not line:
+                continue
+            path = Path(line).expanduser()
+            if not path.is_dir():
+                raise FileNotFoundError(
+                    f"data_root.local points to a missing data folder: {path}"
+                )
+            return path
+        raise ValueError("data_root.local exists but does not contain a data folder path.")
+
+    data_dir = ROOT / "Data"
+    if data_dir.is_dir():
+        return data_dir
+    lower = ROOT / "data"
+    if lower.is_dir():
+        return lower
+    return data_dir
+
+
+DATA = resolve_data_root()
 FILE_LIST_PATH = DATA / "04_file-list.csv"
 RECORDINGS_TABLE_PATH = DATA / "02_recordings.csv"
 PHASES_PATH = DATA / "03_protocol-phases.csv"
@@ -73,16 +110,22 @@ PUBLISHED_APNEA_F1 = {
 
 
 def load_manifest(
-    file_list_path: Path = FILE_LIST_PATH,
-    recordings_path: Path = RECORDINGS_TABLE_PATH,
+    file_list_path: Path | None = None,
+    recordings_path: Path | None = None,
+    data_root: Path | str | None = None,
 ) -> pd.DataFrame:
-    """Build the cohort index from the RODBUK tables in ``data/``.
+    """Build the cohort index from the RODBUK tables in the study dataset.
 
     ``04_file-list.csv`` pairs each sensor file with its belt file.
-    ``02_recordings.csv`` supplies the belt start time. Paths are relative
-    to the repository root. The ToF method token in the file list is ``Tof``;
-    the analysis uses ``ToF``.
+    ``02_recordings.csv`` supplies the belt start time. Sensor and belt
+    paths are files inside the resolved data folder. The ToF method token
+    in the file list is ``Tof``; the analysis uses ``ToF``.
     """
+    data_dir = resolve_data_root(data_root)
+    file_list_path = Path(file_list_path) if file_list_path is not None else data_dir / "04_file-list.csv"
+    recordings_path = (
+        Path(recordings_path) if recordings_path is not None else data_dir / "02_recordings.csv"
+    )
     inventory = pd.read_csv(file_list_path, dtype=str, keep_default_na=False)
     sessions = pd.read_csv(recordings_path, dtype=str, keep_default_na=False)
     sensors = inventory[inventory["role"] == "sensor"][
@@ -98,17 +141,15 @@ def load_manifest(
         how="left",
     )
     if merged["reference_name"].eq("").any() or merged["session_start"].eq("").any():
-        raise ValueError("A sensor file has no belt file or no session start in data/")
+        raise ValueError("A sensor file has no belt file or no session start in the study dataset")
 
     manifest = pd.DataFrame(
         {
             "subject": merged["participant_id"],
             "modality": merged["modality"],
             "method": merged["method"].replace({"Tof": "ToF"}),
-            "sensor_file": merged["file_name"].map(lambda name: (DATA / name).relative_to(ROOT).as_posix()),
-            "reference_file": merged["reference_name"].map(
-                lambda name: (DATA / name).relative_to(ROOT).as_posix()
-            ),
+            "sensor_file": merged["file_name"].map(lambda name: (data_dir / name).as_posix()),
+            "reference_file": merged["reference_name"].map(lambda name: (data_dir / name).as_posix()),
             "belt_start": merged["session_start"],
         }
     )
